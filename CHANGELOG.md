@@ -20,6 +20,8 @@ semantic versioning once versioned releases begin.
   Open WebUI, and OpenCode configuration templates.
 - Shared and private assistant, knowledge, tool, and RBAC guidance.
 - Context sizing, built-in compaction, and incomplete tool-turn diagnostics.
+- A Claude Code quick start: `CLAUDE.md`, a project skill link, and the current
+  Qwen4-35B-A3B reference configuration.
 - An incremental Open WebUI context compactor filter with an offline
   self-check, documentation, and installer-skill steps.
 

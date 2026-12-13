@@ -44,6 +44,35 @@ shows why context pool size, slot count, KV-cache type, end-to-end agent prompts
 and concurrent use must be benchmarked together. It is not a universal
 recommendation to enable Q8_0 or 131,072 tokens.
 
+## Current household model
+
+After the comparisons above, the Linux node was moved to a newer MoE model for
+household chat and coding. These figures come from the running service's own
+timing logs during ordinary use, not from the standard 512/128 benchmark, so
+they are not directly comparable with the performance grid.
+
+| Setting | Value |
+| --- | --- |
+| Model | Qwen4-35B-A3B, `UD-Q4_K_M` GGUF (`unsloth/Qwen4-35B-A3B-GGUF`, revision `3260a77`) |
+| Runtime | llama.cpp b13186, Vulkan, all layers offloaded, flash attention on |
+| Context | 131,072 tokens, 1 slot, Q8_0 KV cache |
+| GPU-addressable memory | 40 GiB GTT on the 64 GB node |
+
+| Measurement | Result |
+| --- | --- |
+| Prompt processing, 2K–14K-token prompts | About 300 tokens/s |
+| Generation, 111 replies of 200+ tokens | Median 18 tokens/s, range 3.5–30 |
+| Peak memory | Not captured |
+| Quality and judgment evaluations | Not yet run with this repository's suites |
+
+Two lessons from running it:
+
+- With 131,072 tokens split across 2 slots, each chat only had 65,536 tokens and
+  long chats failed. One slot gave the full window to a single chat, at the cost
+  of queuing a second simultaneous chat.
+- Long chats with knowledge search still reached the window until the
+  [context compactor](../docs/context-management.md) was enabled.
+
 ## Programming evaluation
 
 | Node | Candidate | Mean task latency | Completed | Strict passes | Interpretation |
