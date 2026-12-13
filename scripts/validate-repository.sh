@@ -96,10 +96,15 @@ if broken:
     raise SystemExit("broken local links:\n" + "\n".join(broken))
 PY
 
-private_pattern='tail82c33|192\.168\.|/Users/|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY'
+private_pattern='192\.168\.|/Users/|BEGIN (OPENSSH|RSA|EC) PRIVATE KEY'
+# Personal markers come from the untracked .private-markers file (see .gitignore).
+if [[ -s .private-markers ]]; then
+  private_pattern+="|$(grep -v '^#' .private-markers | grep . | paste -sd'|' -)"
+fi
 if rg -n -i "$private_pattern" . \
   --glob '!.git/**' \
-  --glob '!scripts/validate-repository.sh'; then
+  --glob '!scripts/validate-repository.sh' \
+  --glob '!.private-markers'; then
   echo "possible private deployment marker found" >&2
   exit 1
 fi
