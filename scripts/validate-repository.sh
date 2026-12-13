@@ -24,6 +24,7 @@ required_files=(
   benchmarks/benchmark-llama.sh
   benchmarks/benchmark-mlx.sh
   deploy/compose.yml
+  deploy/openwebui/household_context_compactor.py
   deploy/model-service/household-model.service
   deploy/model-service/inference.env.example
   deploy/model-service/opencode.provider.jsonc
@@ -45,6 +46,7 @@ required_files=(
   scripts/validate-backup-restore.sh
   scripts/validate-model-promotion.sh
   scripts/validate-prompts.sh
+  scripts/validate-context-compactor.py
   skills/household-ai-installer/SKILL.md
 )
 for path in "${required_files[@]}"; do
@@ -61,13 +63,15 @@ bash -n scripts/preflight.sh
 python3 -m py_compile \
   evaluations/run_eval.py \
   evaluations/validate_eval.py \
-  hardware/inventory.py
+  hardware/inventory.py \
+  deploy/openwebui/household_context_compactor.py
 python3 evaluations/validate_eval.py evals/independent-judgment.jsonl
 python3 evaluations/validate_eval.py evals/coding.jsonl
 bash scripts/validate-deployment.sh
 bash scripts/validate-backup-restore.sh
 bash scripts/validate-model-promotion.sh
 bash scripts/validate-prompts.sh
+python3 scripts/validate-context-compactor.py
 
 python3 - <<'PY'
 from pathlib import Path
