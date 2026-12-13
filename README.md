@@ -58,12 +58,34 @@ The first release deliberately supports a small surface area:
 | Other Apple Silicon or similar Ubuntu AMD systems | Same paths | Hardware-dependent | Expected |
 | Windows, NVIDIA, Intel accelerators | — | Future work | Not supported in v0.1 |
 
-Our anonymised reference tests favored a quantized 30B-class mixture-of-experts
-coding model on the 64 GB Linux node: it kept most weights in system memory and
-used the integrated GPU where useful. That result is an example, not a universal
-recommendation—context size, concurrency, thermals, quality, and memory headroom
-all affect the right choice. See the
+The reference 64 GB Linux node currently runs Qwen4-35B-A3B (a 4-bit
+mixture-of-experts GGUF) as its household model with a 128K context in one
+slot; earlier reference tests favored Qwen3-Coder 30B-A3B. These are examples,
+not universal recommendations—context size, concurrency, thermals, quality, and
+memory headroom all affect the right choice. See the
 [reference benchmark](examples/reference-benchmark.md).
+
+## Quick start with Claude Code
+
+```bash
+git clone https://github.com/rogerchappel/household-ai.git
+cd household-ai
+claude
+```
+
+Then ask:
+
+> Set up Household AI. My machines are reachable as `ssh my-mac` and
+> `ssh my-linux-box`.
+
+Claude Code loads the project's agent rules and the
+[`household-ai-installer` skill](skills/household-ai-installer/SKILL.md)
+automatically. It starts with read-only checks, then stops for your approval
+before downloads, installs, service changes, and network exposure. Codex and
+other agents can follow the same skill when you point them at it.
+
+The setup does not pick a model in advance: it shortlists candidates that fit
+your hardware, benchmarks them, and asks you to approve the winner.
 
 ## Start here
 
