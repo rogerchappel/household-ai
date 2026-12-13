@@ -43,7 +43,12 @@ for path in sorted(Path("prompts").rglob("*.md")):
         raise SystemExit(f"{path}: unsupported Open WebUI variables: {names}")
 PY
 
-private_pattern='roger|sarah|tail82c''33|192\.168\.|/''Users/|/home/'
+private_pattern='192\.168\.|/''Users/|/home/'
+# Names, hostnames and tailnet IDs stay out of Git: list them, one regex per
+# line, in the untracked .private-markers file at the repository root.
+if [[ -s .private-markers ]]; then
+  private_pattern+="|$(grep -v '^#' .private-markers | grep . | paste -sd'|' -)"
+fi
 if rg -n -i "$private_pattern" prompts; then
   echo "possible private marker found in starter prompts" >&2
   exit 1
