@@ -155,3 +155,24 @@ plain-English handoff plus a technical review pack.
 
 For the supported control-plane path, read `docs/deployment.md` completely and
 validate `deploy/compose.yml` before requesting approval to start services.
+
+## Configure context compaction
+
+Long chats, knowledge search, and web results eventually exceed the model's
+per-slot context. Read `docs/context-management.md` completely, then:
+
+1. Measure the per-slot context: total context divided by the runtime's
+   parallel slots. Report it to the owner.
+2. Recommend either Open WebUI's built-in compaction or the household filter in
+   `deploy/openwebui/household_context_compactor.py`. Prefer the filter on slow
+   local hardware or when assistants use knowledge bases or tools.
+3. Run `python3 scripts/validate-context-compactor.py` before installing it.
+4. With owner approval, install the filter through the Open WebUI admin
+   interface, set `summary_model` to the promoted alias, and size
+   `trigger_tokens` and `recent_token_budget` from the measured per-slot
+   context.
+5. Verify with a long synthetic test chat, never a household conversation:
+   confirm the "Older conversation context compacted" status appears and the
+   container log has no `household_context_compactor failed` lines.
+6. Tell the owner that the first compaction of a long chat takes minutes on
+   slow hardware and that summaries are lossy.

@@ -20,5 +20,7 @@ semantic versioning once versioned releases begin.
   Open WebUI, and OpenCode configuration templates.
 - Shared and private assistant, knowledge, tool, and RBAC guidance.
 - Context sizing, built-in compaction, and incomplete tool-turn diagnostics.
+- An incremental Open WebUI context compactor filter with an offline
+  self-check, documentation, and installer-skill steps.
 
 No versioned release has been published yet.
