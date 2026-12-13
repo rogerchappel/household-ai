@@ -43,12 +43,77 @@ Background task settings are separate from ordinary model defaults. Confirm the
 task model and its context are suitable for summaries, titles, search queries,
 and other background work.
 
+Use either the built-in feature or the household filter below, not both.
+
+## Household context compactor filter
+
+[`deploy/openwebui/household_context_compactor.py`](../deploy/openwebui/household_context_compactor.py)
+is an Open WebUI filter function for slow local hardware, where re-summarising
+a long chat on every message is not practical. It:
+
+- leaves a chat untouched until it passes `trigger_tokens`;
+- keeps roughly `recent_token_budget` tokens of recent turns verbatim and
+  replaces older turns with one summary;
+- caches each summary and extends it with only the newer turns, so most
+  messages cost no extra model call;
+- never summarises the newest user message, and never leaves a tool result
+  separated from the call that requested it;
+- on Open WebUI 0.11 and later, also runs before each tool-call follow-up
+  request, so knowledge or web results from earlier turns can be compacted; and
+- on any error, logs the error type only (never chat text) and sends the
+  original history.
+
+Install it:
+
+1. open **Admin Panel > Functions**, create a function, and paste the file;
+2. save it, then enable it and mark it **Global** (or attach it to selected
+   models under **Workspace > Models > Filters**);
+3. open its valves and set `summary_model` to your promoted model alias; and
+4. size `trigger_tokens` from the measured **per-slot** context, not the total.
+
+Starting valves for a 128K single-slot window:
+
+| Valve | Value | Notes |
+| --- | --- | --- |
+| `trigger_tokens` | `48000` | Compaction starts here. Lower it for a 32K or 64K slot. |
+| `recent_token_budget` | `16000` | Recent turns kept verbatim. |
+| `summary_max_tokens` | `900` | Length of each summary. |
+| `chunk_characters` | `60000` | About 13K tokens of history per summary call. |
+| `request_timeout_seconds` | `300` | Per summary call. |
+
+Token counts are estimated at about 3.2 characters per token, so keep a margin.
+
+Measured on the reference Ubuntu node (35B-A3B MoE, Radeon 780M, about 300
+prompt tokens/s): a chat estimated at 167K tokens compacted to about 5K in
+roughly 16 minutes the first time, and the repeat request reused the cached
+summary instantly. A chat that grows from empty pays this cost in small steps:
+about 3 minutes at the first threshold, then 1–2 minutes roughly every 30K
+tokens. Existing very long chats are better restarted than compacted.
+
+The cache lives in memory, so restarting Open WebUI or editing the function
+causes one full summary on the next long request. Check failures with:
+
+```bash
+docker logs household-ai-web 2>&1 | grep household_context_compactor
+```
+
+Validate changes to the filter offline:
+
+```bash
+python3 scripts/validate-context-compactor.py
+```
+
 ## Compaction is a relief valve
 
 Compaction is not a hard token cap. A single enormous message or attachment may
 still exceed the model window before there is a safe conversational cut point.
 Use upload limits, retrieval, a purpose-built filter, or a larger context for
 that case.
+
+The same applies to knowledge-base search inside a single reply. With native
+function calling, a model can call knowledge search several times in one turn;
+each call returns up to the reranker's top-k chunks. If one reply's results
+approach the window, lower the retrieval top-k or chunk size.
 
 Summaries are lossy. Do not rely on chat history as the only record of passwords,
 medical instructions, legal decisions, commitments, or operational runbooks.
