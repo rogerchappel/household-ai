@@ -70,6 +70,9 @@ to shortlist models. Include dense and MoE candidates when appropriate.
   licence before requesting download approval.
 - Prefer a small smoke-test artifact before downloading several large models.
 - Separate candidates for household chat, programming, and independent review.
+- Read `examples/reference-benchmark.md`. On hardware similar to a reference
+  node, include that node's current model in the shortlist, then check for
+  newer releases rather than assuming the reference is still best.
 
 Present the proposed downloads and estimated total storage before downloading
 them. Continue only after the owner approves that cost and licence boundary.
