@@ -26,8 +26,8 @@ semantic versioning once versioned releases begin.
   self-check, documentation, and installer-skill steps.
 - An optional printables add-on: a paperhug service, an Open WebUI tool that
   attaches card, coupon and certificate previews to the chat and can print
-  them, an image filter that lets chat images become a card's cover or inside
-  picture, and a
+  them, an image filter that lets attached or generated chat images become a
+  card's cover, inside or back picture, and a
   Cards & Printables model installer.
 
 No versioned release has been published yet.
