@@ -60,6 +60,11 @@ converts it to JPEG and puts it on the card. Own covers never call OpenAI.
   "Remove the inside picture" takes it out again.
 - With several images in one chat, the model goes by the order they were
   attached and asks if it is unclear which goes where.
+- A back-cover picture goes on the outside-left panel, above the small
+  "Made with love" line, and also keeps its shape.
+- Images generated earlier in the same chat (for example with Open WebUI's
+  image generation) can be used for any of the three spots by their file id.
+  The tool only accepts files that belong to the person chatting.
 - The model cannot see the picture; it only knows an image was attached.
 - Saved images are not cleaned up automatically.
 
