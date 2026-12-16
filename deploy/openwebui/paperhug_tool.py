@@ -20,20 +20,35 @@ IMAGE_DIR = Path("/app/backend/data/cache/paperhug-images")
 COVER_RATIO = (841.89 / 2 - 112) / (595.28 - 112)
 
 
-def cover_from_image(image_id: str) -> dict:
-    """Load an image saved by the paperhug image filter, crop it to the cover shape, return JPEG data."""
+def image_from_id(image_id: str, crop_to_cover: bool) -> dict:
+    """Load an image saved by the paperhug image filter and return it as JPEG data.
+
+    Covers are cropped to the cover shape; inside pictures keep their shape (paperhug fits them to the panel).
+    """
     from PIL import Image, ImageOps
 
     if not re.fullmatch(r"img-[0-9a-f]{16}", image_id or ""):
-        raise ValueError("cover_image_id must be the id from an attached image note, like img-0123456789abcdef")
+        raise ValueError("Image ids come from an attached image note and look like img-0123456789abcdef")
     path = IMAGE_DIR / image_id
     if not path.exists():
         raise ValueError("That image is no longer available; ask the user to attach it again")
     image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
-    image = ImageOps.fit(image, (1200, round(1200 / COVER_RATIO)), Image.LANCZOS)
+    if crop_to_cover:
+        image = ImageOps.fit(image, (1200, round(1200 / COVER_RATIO)), Image.LANCZOS)
+    else:
+        image.thumbnail((1600, 1600), Image.LANCZOS)
     out = io.BytesIO()
     image.save(out, "JPEG", quality=90)
     return {"data": base64.b64encode(out.getvalue()).decode(), "width": image.width, "height": image.height}
+
+
+def add_images(body: dict, cover_image_id: str, inside_image_id: str) -> None:
+    if cover_image_id:
+        body["cover_image"] = image_from_id(cover_image_id, crop_to_cover=True)
+    if inside_image_id == "none":
+        body["remove_inside_image"] = True
+    elif inside_image_id:
+        body["inside_image"] = image_from_id(inside_image_id, crop_to_cover=False)
 
 
 class Tools:
@@ -120,6 +135,7 @@ class Tools:
         cover_title: str = "",
         inside_style: str = "",
         cover_image_id: str = "",
+        inside_image_id: str = "",
         __user__: dict = None,
         __request__=None,
         __event_emitter__=None,
@@ -139,14 +155,14 @@ class Tools:
         :param cover_title: Text on the cover, or "none" for artwork only.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
         :param cover_image_id: Id of an image the user attached (from the "[Attached image, id ...]" note) to use as the cover instead of AI artwork. It is cropped to the cover shape. Use cover_title "none" if the image already has its own text.
+        :param inside_image_id: Id of an attached image to put inside the card, on the left panel opposite the message. It keeps its shape. Use "none" to remove an inside picture.
         """
         body = {k: v for k, v in dict(recipient=recipient, occasion=occasion, sender=sender, style=style, tone=tone,
                 idea=idea, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
-        if cover_image_id:
-            try:
-                body["cover_image"] = cover_from_image(cover_image_id)
-            except Exception as error:
-                return json.dumps({"ok": False, "error": str(error)})
+        try:
+            add_images(body, cover_image_id, inside_image_id)
+        except Exception as error:
+            return json.dumps({"ok": False, "error": str(error)})
         return await self._run("/card", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
 
     async def update_greeting_card(
@@ -156,6 +172,7 @@ class Tools:
         cover_title: str = "",
         inside_style: str = "",
         cover_image_id: str = "",
+        inside_image_id: str = "",
         __user__: dict = None,
         __request__=None,
         __event_emitter__=None,
@@ -163,20 +180,20 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Change the text of a card already made, or swap its cover for an image the user attached. Fast and free.
+        Change the text of a card already made, or swap its cover or inside picture for an image the user attached. Fast and free.
         To get new AI artwork, call make_greeting_card again with a new style or idea instead.
         :param job: The job id returned when the card was made.
         :param inside_text: New full inside message.
         :param cover_title: New cover title, or "none" to remove it.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
         :param cover_image_id: Id of an attached image (from the "[Attached image, id ...]" note) to use as the new cover.
+        :param inside_image_id: Id of an attached image to put inside the card, on the left panel opposite the message. It keeps its shape. Use "none" to remove an inside picture.
         """
         body = {k: v for k, v in dict(job=job, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
-        if cover_image_id:
-            try:
-                body["cover_image"] = cover_from_image(cover_image_id)
-            except Exception as error:
-                return json.dumps({"ok": False, "error": str(error)})
+        try:
+            add_images(body, cover_image_id, inside_image_id)
+        except Exception as error:
+            return json.dumps({"ok": False, "error": str(error)})
         return await self._run("/card/update", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
 
     async def print_printable(
