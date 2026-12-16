@@ -26,6 +26,7 @@ required_files=(
   deploy/compose.yml
   deploy/openwebui/household_context_compactor.py
   deploy/openwebui/paperhug_tool.py
+  deploy/openwebui/paperhug_image_filter.py
   deploy/paperhug/Dockerfile
   deploy/paperhug/server.mjs
   deploy/paperhug/compose.printing.yml
@@ -52,6 +53,7 @@ required_files=(
   scripts/validate-prompts.sh
   scripts/validate-context-compactor.py
   scripts/install-printables-openwebui.py
+  scripts/validate-paperhug-image-filter.py
   skills/household-ai-installer/SKILL.md
 )
 for path in "${required_files[@]}"; do
@@ -71,6 +73,7 @@ python3 -m py_compile \
   hardware/inventory.py \
   deploy/openwebui/household_context_compactor.py \
   deploy/openwebui/paperhug_tool.py \
+  deploy/openwebui/paperhug_image_filter.py \
   scripts/install-printables-openwebui.py
 if command -v node >/dev/null 2>&1; then
   node --check deploy/paperhug/server.mjs
@@ -84,6 +87,7 @@ bash scripts/validate-backup-restore.sh
 bash scripts/validate-model-promotion.sh
 bash scripts/validate-prompts.sh
 python3 scripts/validate-context-compactor.py
+python3 scripts/validate-paperhug-image-filter.py
 
 python3 - <<'PY'
 from pathlib import Path
