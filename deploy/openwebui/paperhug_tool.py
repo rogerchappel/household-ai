@@ -20,19 +20,33 @@ IMAGE_DIR = Path("/app/backend/data/cache/paperhug-images")
 COVER_RATIO = (841.89 / 2 - 112) / (595.28 - 112)
 
 
-def image_from_id(image_id: str, crop_to_cover: bool) -> dict:
-    """Load an image saved by the paperhug image filter and return it as JPEG data.
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
-    Covers are cropped to the cover shape; inside pictures keep their shape (paperhug fits them to the panel).
-    """
+
+async def load_image_bytes(image_id: str, user_id: str) -> bytes:
+    """Read an image by id: an attached-image note id (img-...) or an Open WebUI file id, such as an image generated in the chat."""
+    if re.fullmatch(r"img-[0-9a-f]{16}", image_id or ""):
+        path = IMAGE_DIR / image_id
+        if not path.exists():
+            raise ValueError("That image is no longer available; ask the user to attach it again")
+        return path.read_bytes()
+    if UUID.fullmatch(image_id or ""):
+        from open_webui.models.files import Files
+        from open_webui.storage.provider import Storage
+
+        file = await Files.get_file_by_id(image_id)
+        # Only the chatting user's own files, e.g. images generated for them in this chat.
+        if file is None or file.user_id != user_id or not file.path:
+            raise ValueError("No image with that id belongs to this user")
+        return Path(Storage.get_file(file.path)).read_bytes()
+    raise ValueError("Use the id from an attached image note (img-...) or the file id of an image generated in this chat")
+
+
+async def image_from_id(image_id: str, user_id: str, crop_to_cover: bool) -> dict:
+    """Return the image as JPEG data. Covers are cropped to the cover shape; other pictures keep their shape."""
     from PIL import Image, ImageOps
 
-    if not re.fullmatch(r"img-[0-9a-f]{16}", image_id or ""):
-        raise ValueError("Image ids come from an attached image note and look like img-0123456789abcdef")
-    path = IMAGE_DIR / image_id
-    if not path.exists():
-        raise ValueError("That image is no longer available; ask the user to attach it again")
-    image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    image = ImageOps.exif_transpose(Image.open(io.BytesIO(await load_image_bytes(image_id, user_id)))).convert("RGB")
     if crop_to_cover:
         image = ImageOps.fit(image, (1200, round(1200 / COVER_RATIO)), Image.LANCZOS)
     else:
@@ -42,13 +56,14 @@ def image_from_id(image_id: str, crop_to_cover: bool) -> dict:
     return {"data": base64.b64encode(out.getvalue()).decode(), "width": image.width, "height": image.height}
 
 
-def add_images(body: dict, cover_image_id: str, inside_image_id: str) -> None:
+async def add_images(body: dict, user_id: str, cover_image_id: str, inside_image_id: str, back_image_id: str) -> None:
     if cover_image_id:
-        body["cover_image"] = image_from_id(cover_image_id, crop_to_cover=True)
-    if inside_image_id == "none":
-        body["remove_inside_image"] = True
-    elif inside_image_id:
-        body["inside_image"] = image_from_id(inside_image_id, crop_to_cover=False)
+        body["cover_image"] = await image_from_id(cover_image_id, user_id, crop_to_cover=True)
+    for slot, image_id in (("inside", inside_image_id), ("back", back_image_id)):
+        if image_id == "none":
+            body[f"remove_{slot}_image"] = True
+        elif image_id:
+            body[f"{slot}_image"] = await image_from_id(image_id, user_id, crop_to_cover=False)
 
 
 class Tools:
@@ -137,6 +152,7 @@ class Tools:
         inside_style: str = "",
         cover_image_id: str = "",
         inside_image_id: str = "",
+        back_image_id: str = "",
         __user__: dict = None,
         __request__=None,
         __event_emitter__=None,
@@ -155,13 +171,14 @@ class Tools:
         :param inside_text: Exact message to print inside. Leave empty to use a default message.
         :param cover_title: Text on the cover, or "none" for artwork only.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
-        :param cover_image_id: Only when the user wants their attached image on the FRONT of the card: the id from the "[Attached image, id ...]" note. It replaces the AI cover and is cropped to the cover shape. Use cover_title "none" if the image has its own text. Leave empty when the image is meant for inside, so the cover is still AI artwork.
-        :param inside_image_id: When the user wants their attached image INSIDE the card (inside, next to or opposite the message): the id from the "[Attached image, id ...]" note. It goes on the inside-left panel and keeps its shape. Use "none" to remove an inside picture.
+        :param cover_image_id: Only when the user wants their attached image on the FRONT of the card: the img-... id from the "[Attached image, id ...]" note, or the file id of an image generated earlier in this chat. It replaces the AI cover and is cropped to the cover shape. Use cover_title "none" if the image has its own text. Leave empty when the image is meant for inside, so the cover is still AI artwork.
+        :param inside_image_id: When the user wants an image INSIDE the card (inside, next to or opposite the message): the img-... id from an "[Attached image, id ...]" note, or the file id of an image generated earlier in this chat. It goes on the inside-left panel and keeps its shape. Use "none" to remove an inside picture.
+        :param back_image_id: When the user wants an image on the BACK cover of the card: an image id as for inside_image_id. It goes above the small "Made with love" line and keeps its shape. Use "none" to remove it.
         """
         body = {k: v for k, v in dict(recipient=recipient, occasion=occasion, sender=sender, style=style, tone=tone,
                 idea=idea, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
         try:
-            add_images(body, cover_image_id, inside_image_id)
+            await add_images(body, __user__["id"], cover_image_id, inside_image_id, back_image_id)
         except Exception as error:
             return json.dumps({"ok": False, "error": str(error)})
         return await self._run("/card", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
@@ -174,6 +191,7 @@ class Tools:
         inside_style: str = "",
         cover_image_id: str = "",
         inside_image_id: str = "",
+        back_image_id: str = "",
         __user__: dict = None,
         __request__=None,
         __event_emitter__=None,
@@ -181,18 +199,19 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Change the text of a card already made, or swap its cover or inside picture for an image the user attached. Fast and free. Needs a job id that make_greeting_card returned in this chat; if there is none, call make_greeting_card instead.
+        Change the text of a card already made, or add or swap its cover, inside or back picture. Fast and free. Needs a job id that make_greeting_card returned in this chat; if there is none, call make_greeting_card instead.
         To get new AI artwork, call make_greeting_card again with a new style or idea instead.
         :param job: The job id returned when the card was made.
         :param inside_text: New full inside message.
         :param cover_title: New cover title, or "none" to remove it.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
         :param cover_image_id: Id of an attached image (from the "[Attached image, id ...]" note) to use as the new cover.
-        :param inside_image_id: When the user wants their attached image INSIDE the card (inside, next to or opposite the message): the id from the "[Attached image, id ...]" note. It goes on the inside-left panel and keeps its shape. Use "none" to remove an inside picture.
+        :param inside_image_id: When the user wants an image INSIDE the card (inside, next to or opposite the message): the img-... id from an "[Attached image, id ...]" note, or the file id of an image generated earlier in this chat. It goes on the inside-left panel and keeps its shape. Use "none" to remove an inside picture.
+        :param back_image_id: When the user wants an image on the BACK cover of the card: an image id as for inside_image_id. It goes above the small "Made with love" line and keeps its shape. Use "none" to remove it.
         """
         body = {k: v for k, v in dict(job=job, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
         try:
-            add_images(body, cover_image_id, inside_image_id)
+            await add_images(body, __user__["id"], cover_image_id, inside_image_id, back_image_id)
         except Exception as error:
             return json.dumps({"ok": False, "error": str(error)})
         return await self._run("/card/update", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)

@@ -43,7 +43,8 @@ async function result(job, kind, dir, pdfPath, extra = {}) {
 // A user-supplied picture: RGB JPEG prepared by the Open WebUI tool (covers are pre-cropped to the cover box).
 const IMAGE_SLOTS = {
   cover_image: { field: 'artwork', file: 'custom-cover.jpg' },
-  inside_image: { field: 'insideArtwork', file: 'inside.jpg' }
+  inside_image: { field: 'insideArtwork', file: 'inside.jpg' },
+  back_image: { field: 'backArtwork', file: 'back.jpg' }
 };
 
 async function applyImage(dir, project, key, image) {
@@ -61,6 +62,7 @@ async function applyImage(dir, project, key, image) {
 async function applyImages(dir, project, body) {
   for (const key of Object.keys(IMAGE_SLOTS)) if (body[key]) await applyImage(dir, project, key, body[key]);
   if (body.remove_inside_image) delete project.insideArtwork;
+  if (body.remove_back_image) delete project.backArtwork;
 }
 
 async function jobDir(job) {
@@ -89,7 +91,7 @@ const routes = {
     if (useOpenAI) args.push('--image-model', process.env.PAPERHUG_IMAGE_MODEL || 'gpt-image-2');
     const out = await paperhug(args, base);
     await writeFile(path.join(base, 'job.json'), JSON.stringify({ kind: 'card', dir: out.outputDir }));
-    if (body.cover_image || body.inside_image) {
+    if (body.cover_image || body.inside_image || body.back_image) {
       const projectPath = path.join(out.outputDir, 'project.json');
       const project = JSON.parse(await readFile(projectPath, 'utf8'));
       await applyImages(out.outputDir, project, body);
