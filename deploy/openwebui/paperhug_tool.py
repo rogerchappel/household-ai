@@ -119,6 +119,7 @@ class Tools:
             "message": (
                 f"The {label} preview images and printable PDF are already attached to this chat message; do not "
                 "repeat links or images. Briefly describe what was made, then ask whether to print it or what to change. "
+                "If the user asks to see it again, tell them the previews are attached to this message. "
                 f"Keep the job id {data['job']} for changes."
             ),
         })
@@ -143,7 +144,7 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Make a printable A4 fold-in-half greeting card with AI cover artwork, or with the user's own image as the cover. Takes about a minute with AI artwork.
+        Make a printable A4 fold-in-half greeting card with AI cover artwork, or with the user's own image as the cover. Takes about a minute with AI artwork. Call this whenever the user asks for a card. A card, coupon sheet or certificate exists only after this tool returns ok; never describe one, show one, or give a job id that a tool did not return.
         Ask the user for anything important that is missing (who it is for, who it is from, the look) before calling.
         :param recipient: Who the card is for, as it should appear, e.g. "Dad".
         :param occasion: One of birthday, mothers-day, fathers-day, anniversary, thank-you, congratulations, new-baby, custom.
@@ -180,7 +181,7 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Change the text of a card already made, or swap its cover or inside picture for an image the user attached. Fast and free.
+        Change the text of a card already made, or swap its cover or inside picture for an image the user attached. Fast and free. Needs a job id that make_greeting_card returned in this chat; if there is none, call make_greeting_card instead.
         To get new AI artwork, call make_greeting_card again with a new style or idea instead.
         :param job: The job id returned when the card was made.
         :param inside_text: New full inside message.
@@ -240,7 +241,7 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Make an A4 sheet of cut-out gift coupons (date nights, breakfast in bed, a day off). To change it, call again with the full updated list.
+        Make an A4 sheet of cut-out gift coupons (date nights, breakfast in bed, a day off). A card, coupon sheet or certificate exists only after this tool returns ok; never describe one, show one, or give a job id that a tool did not return. To change it, call again with the full updated list.
         :param coupons: List of coupons. Each is an object with "for" (short tag like "For Her", "For Him", "For Us"), "title", "description" (one sentence), and optional "when" and "where" (empty string to write by hand).
         :param title: Sheet title, e.g. "Date Night Coupons".
         :param subtitle: Sheet subtitle.
@@ -263,7 +264,7 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Make printable A4 certificates, one per page. To change them, call again with the full updated list.
+        Make printable A4 certificates, one per page. A card, coupon sheet or certificate exists only after this tool returns ok; never describe one, show one, or give a job id that a tool did not return. To change them, call again with the full updated list.
         :param certificates: List of certificates. Each is an object with "name", "achievement" (e.g. "For riding without training wheels"), and optional "title" (e.g. "Certificate of Bravery"), "date", "signedBy", "badge" (star, rosette or heart) and "seal" (up to 14 characters, e.g. "Super star").
         :param theme: classic, gold (formal award), ballet, or kids (bright, for young children).
         :param orientation: landscape or portrait.
