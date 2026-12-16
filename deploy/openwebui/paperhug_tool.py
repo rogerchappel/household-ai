@@ -7,10 +7,33 @@ version: 0.1.0
 import base64
 import io
 import json
+import re
+from pathlib import Path
 
 import aiohttp
 from fastapi import UploadFile
 from pydantic import BaseModel, Field
+
+
+IMAGE_DIR = Path("/app/backend/data/cache/paperhug-images")
+# Width / height of paperhug's front-cover box (half an A4 landscape page, minus margins).
+COVER_RATIO = (841.89 / 2 - 112) / (595.28 - 112)
+
+
+def cover_from_image(image_id: str) -> dict:
+    """Load an image saved by the paperhug image filter, crop it to the cover shape, return JPEG data."""
+    from PIL import Image, ImageOps
+
+    if not re.fullmatch(r"img-[0-9a-f]{16}", image_id or ""):
+        raise ValueError("cover_image_id must be the id from an attached image note, like img-0123456789abcdef")
+    path = IMAGE_DIR / image_id
+    if not path.exists():
+        raise ValueError("That image is no longer available; ask the user to attach it again")
+    image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    image = ImageOps.fit(image, (1200, round(1200 / COVER_RATIO)), Image.LANCZOS)
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=90)
+    return {"data": base64.b64encode(out.getvalue()).decode(), "width": image.width, "height": image.height}
 
 
 class Tools:
@@ -96,6 +119,7 @@ class Tools:
         inside_text: str = "",
         cover_title: str = "",
         inside_style: str = "",
+        cover_image_id: str = "",
         __user__: dict = None,
         __request__=None,
         __event_emitter__=None,
@@ -103,7 +127,7 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Make a printable A4 fold-in-half greeting card with AI cover artwork. Takes about a minute.
+        Make a printable A4 fold-in-half greeting card with AI cover artwork, or with the user's own image as the cover. Takes about a minute with AI artwork.
         Ask the user for anything important that is missing (who it is for, who it is from, the look) before calling.
         :param recipient: Who the card is for, as it should appear, e.g. "Dad".
         :param occasion: One of birthday, mothers-day, fathers-day, anniversary, thank-you, congratulations, new-baby, custom.
@@ -114,9 +138,15 @@ class Tools:
         :param inside_text: Exact message to print inside. Leave empty to use a default message.
         :param cover_title: Text on the cover, or "none" for artwork only.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
+        :param cover_image_id: Id of an image the user attached (from the "[Attached image, id ...]" note) to use as the cover instead of AI artwork. It is cropped to the cover shape. Use cover_title "none" if the image already has its own text.
         """
         body = {k: v for k, v in dict(recipient=recipient, occasion=occasion, sender=sender, style=style, tone=tone,
                 idea=idea, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
+        if cover_image_id:
+            try:
+                body["cover_image"] = cover_from_image(cover_image_id)
+            except Exception as error:
+                return json.dumps({"ok": False, "error": str(error)})
         return await self._run("/card", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
 
     async def update_greeting_card(
@@ -125,6 +155,7 @@ class Tools:
         inside_text: str = "",
         cover_title: str = "",
         inside_style: str = "",
+        cover_image_id: str = "",
         __user__: dict = None,
         __request__=None,
         __event_emitter__=None,
@@ -132,14 +163,20 @@ class Tools:
         __message_id__: str = None,
     ) -> str:
         """
-        Change the text of a card already made, keeping its cover artwork. Fast and free.
-        To change the artwork itself, call make_greeting_card again with a new style or idea instead.
+        Change the text of a card already made, or swap its cover for an image the user attached. Fast and free.
+        To get new AI artwork, call make_greeting_card again with a new style or idea instead.
         :param job: The job id returned when the card was made.
         :param inside_text: New full inside message.
         :param cover_title: New cover title, or "none" to remove it.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
+        :param cover_image_id: Id of an attached image (from the "[Attached image, id ...]" note) to use as the new cover.
         """
         body = {k: v for k, v in dict(job=job, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
+        if cover_image_id:
+            try:
+                body["cover_image"] = cover_from_image(cover_image_id)
+            except Exception as error:
+                return json.dumps({"ok": False, "error": str(error)})
         return await self._run("/card/update", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
 
     async def print_printable(

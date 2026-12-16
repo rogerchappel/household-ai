@@ -40,6 +40,18 @@ async function result(job, kind, dir, pdfPath, extra = {}) {
   return { ok: true, job, kind, pages: pages.length, files, ...extra };
 }
 
+// A user-supplied cover: RGB JPEG already cropped to the cover box by the Open WebUI tool.
+async function applyCover(dir, project, cover) {
+  if (typeof cover?.data !== 'string' || cover.data.length > 12_000_000) throw new Error('cover_image must be base64 JPEG data');
+  const data = Buffer.from(cover.data, 'base64');
+  if (data[0] !== 0xff || data[1] !== 0xd8) throw new Error('cover_image must be a JPEG');
+  const [width, height] = [cover.width, cover.height];
+  if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 4000)) throw new Error('cover_image needs width and height');
+  await mkdir(path.join(dir, 'assets'), { recursive: true });
+  await writeFile(path.join(dir, 'assets', 'custom-cover.jpg'), data);
+  project.artwork = { provider: 'custom', path: 'assets/custom-cover.jpg', width, height };
+}
+
 async function jobDir(job) {
   if (!UUID.test(job || '')) throw new Error('unknown job');
   const meta = JSON.parse(await readFile(path.join(JOBS, job, 'job.json'), 'utf8'));
@@ -61,12 +73,19 @@ const routes = {
     }
     if (body.inside_style && !INSIDE.has(body.inside_style)) throw new Error(`inside_style must be one of ${[...INSIDE].join(', ')}`);
     if (body.cover_title === 'none' || body.no_cover_title) args.push('--no-cover-title');
-    const useOpenAI = process.env.OPENAI_API_KEY && body.artwork !== false;
+    const useOpenAI = process.env.OPENAI_API_KEY && body.artwork !== false && !body.cover_image;
     args.push('--provider', useOpenAI ? 'openai' : 'none');
     if (useOpenAI) args.push('--image-model', process.env.PAPERHUG_IMAGE_MODEL || 'gpt-image-2');
     const out = await paperhug(args, base);
     await writeFile(path.join(base, 'job.json'), JSON.stringify({ kind: 'card', dir: out.outputDir }));
-    return result(job, 'card', out.outputDir, out.cardPdf, { provider: out.provider });
+    if (body.cover_image) {
+      const projectPath = path.join(out.outputDir, 'project.json');
+      const project = JSON.parse(await readFile(projectPath, 'utf8'));
+      await applyCover(out.outputDir, project, body.cover_image);
+      await writeFile(projectPath, JSON.stringify(project, null, 2));
+      await paperhug(['render', projectPath], out.outputDir);
+    }
+    return result(job, 'card', out.outputDir, out.cardPdf, { provider: body.cover_image ? 'custom' : out.provider });
   },
 
   async '/card/update'(body) {
@@ -81,6 +100,7 @@ const routes = {
     if (text) project.message = text;
     if (title) project.coverTitle = title === 'none' ? false : title;
     if (inside) project.insideStyle = inside;
+    if (body.cover_image) await applyCover(meta.dir, project, body.cover_image);
     await writeFile(projectPath, JSON.stringify(project, null, 2));
     await paperhug(['render', projectPath], meta.dir);
     return result(body.job, 'card', meta.dir, path.join(meta.dir, 'card.pdf'));
@@ -133,7 +153,7 @@ http.createServer(async (req, res) => {
   const handler = req.method === 'POST' && routes[req.url];
   if (!handler) return reply(404, { ok: false, error: 'not found' });
   let raw = '';
-  for await (const chunk of req) { raw += chunk; if (raw.length > 1_000_000) return reply(413, { ok: false, error: 'too large' }); }
+  for await (const chunk of req) { raw += chunk; if (raw.length > 16_000_000) return reply(413, { ok: false, error: 'too large' }); }
   try {
     reply(200, await handler(JSON.parse(raw || '{}')));
   } catch (error) {
