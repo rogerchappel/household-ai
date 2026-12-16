@@ -40,16 +40,27 @@ async function result(job, kind, dir, pdfPath, extra = {}) {
   return { ok: true, job, kind, pages: pages.length, files, ...extra };
 }
 
-// A user-supplied cover: RGB JPEG already cropped to the cover box by the Open WebUI tool.
-async function applyCover(dir, project, cover) {
-  if (typeof cover?.data !== 'string' || cover.data.length > 12_000_000) throw new Error('cover_image must be base64 JPEG data');
-  const data = Buffer.from(cover.data, 'base64');
-  if (data[0] !== 0xff || data[1] !== 0xd8) throw new Error('cover_image must be a JPEG');
-  const [width, height] = [cover.width, cover.height];
-  if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 4000)) throw new Error('cover_image needs width and height');
+// A user-supplied picture: RGB JPEG prepared by the Open WebUI tool (covers are pre-cropped to the cover box).
+const IMAGE_SLOTS = {
+  cover_image: { field: 'artwork', file: 'custom-cover.jpg' },
+  inside_image: { field: 'insideArtwork', file: 'inside.jpg' }
+};
+
+async function applyImage(dir, project, key, image) {
+  if (typeof image?.data !== 'string' || image.data.length > 12_000_000) throw new Error(`${key} must be base64 JPEG data`);
+  const data = Buffer.from(image.data, 'base64');
+  if (data[0] !== 0xff || data[1] !== 0xd8) throw new Error(`${key} must be a JPEG`);
+  const [width, height] = [image.width, image.height];
+  if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 4000)) throw new Error(`${key} needs width and height`);
+  const { field, file } = IMAGE_SLOTS[key];
   await mkdir(path.join(dir, 'assets'), { recursive: true });
-  await writeFile(path.join(dir, 'assets', 'custom-cover.jpg'), data);
-  project.artwork = { provider: 'custom', path: 'assets/custom-cover.jpg', width, height };
+  await writeFile(path.join(dir, 'assets', file), data);
+  project[field] = { provider: 'custom', path: `assets/${file}`, width, height };
+}
+
+async function applyImages(dir, project, body) {
+  for (const key of Object.keys(IMAGE_SLOTS)) if (body[key]) await applyImage(dir, project, key, body[key]);
+  if (body.remove_inside_image) delete project.insideArtwork;
 }
 
 async function jobDir(job) {
@@ -78,10 +89,10 @@ const routes = {
     if (useOpenAI) args.push('--image-model', process.env.PAPERHUG_IMAGE_MODEL || 'gpt-image-2');
     const out = await paperhug(args, base);
     await writeFile(path.join(base, 'job.json'), JSON.stringify({ kind: 'card', dir: out.outputDir }));
-    if (body.cover_image) {
+    if (body.cover_image || body.inside_image) {
       const projectPath = path.join(out.outputDir, 'project.json');
       const project = JSON.parse(await readFile(projectPath, 'utf8'));
-      await applyCover(out.outputDir, project, body.cover_image);
+      await applyImages(out.outputDir, project, body);
       await writeFile(projectPath, JSON.stringify(project, null, 2));
       await paperhug(['render', projectPath], out.outputDir);
     }
@@ -100,7 +111,7 @@ const routes = {
     if (text) project.message = text;
     if (title) project.coverTitle = title === 'none' ? false : title;
     if (inside) project.insideStyle = inside;
-    if (body.cover_image) await applyCover(meta.dir, project, body.cover_image);
+    await applyImages(meta.dir, project, body);
     await writeFile(projectPath, JSON.stringify(project, null, 2));
     await paperhug(['render', projectPath], meta.dir);
     return result(body.job, 'card', meta.dir, path.join(meta.dir, 'card.pdf'));
