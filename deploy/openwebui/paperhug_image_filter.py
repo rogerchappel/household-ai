@@ -42,7 +42,7 @@ def replace_images(messages: list) -> int:
                 url = url.get("url") if isinstance(url, dict) else url
                 image_id = stash_image(url)
                 count += 1
-                note = (f"[Attached image, id {image_id}. Pass this id as cover_image_id to use it as a card cover.]"
+                note = (f"[Attached image, id {image_id}. On a card it can go on the front (cover_image_id) or inside next to the message (inside_image_id), whichever the user asked for.]"
                         if image_id else "[Attached image that could not be read.]")
                 parts.append({"type": "text", "text": note})
             else:
