@@ -1,0 +1,9 @@
+# Linux hosts only: lets the printables service print through the host's CUPS.
+# Use with: docker compose -f compose.yml -f paperhug/compose.printing.yml --profile printables up -d
+services:
+  paperhug:
+    environment:
+      CUPS_SERVER: /run/cups/cups.sock
+      PAPERHUG_PRINTER: ${PAPERHUG_PRINTER:-}
+    volumes:
+      - /run/cups/cups.sock:/run/cups/cups.sock
