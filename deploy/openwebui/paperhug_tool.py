@@ -155,8 +155,8 @@ class Tools:
         :param inside_text: Exact message to print inside. Leave empty to use a default message.
         :param cover_title: Text on the cover, or "none" for artwork only.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
-        :param cover_image_id: Id of an image the user attached (from the "[Attached image, id ...]" note) to use as the cover instead of AI artwork. It is cropped to the cover shape. Use cover_title "none" if the image already has its own text.
-        :param inside_image_id: Id of an attached image to put inside the card, on the left panel opposite the message. It keeps its shape. Use "none" to remove an inside picture.
+        :param cover_image_id: Only when the user wants their attached image on the FRONT of the card: the id from the "[Attached image, id ...]" note. It replaces the AI cover and is cropped to the cover shape. Use cover_title "none" if the image has its own text. Leave empty when the image is meant for inside, so the cover is still AI artwork.
+        :param inside_image_id: When the user wants their attached image INSIDE the card (inside, next to or opposite the message): the id from the "[Attached image, id ...]" note. It goes on the inside-left panel and keeps its shape. Use "none" to remove an inside picture.
         """
         body = {k: v for k, v in dict(recipient=recipient, occasion=occasion, sender=sender, style=style, tone=tone,
                 idea=idea, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
@@ -188,7 +188,7 @@ class Tools:
         :param cover_title: New cover title, or "none" to remove it.
         :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
         :param cover_image_id: Id of an attached image (from the "[Attached image, id ...]" note) to use as the new cover.
-        :param inside_image_id: Id of an attached image to put inside the card, on the left panel opposite the message. It keeps its shape. Use "none" to remove an inside picture.
+        :param inside_image_id: When the user wants their attached image INSIDE the card (inside, next to or opposite the message): the id from the "[Attached image, id ...]" note. It goes on the inside-left panel and keeps its shape. Use "none" to remove an inside picture.
         """
         body = {k: v for k, v in dict(job=job, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
         try:
