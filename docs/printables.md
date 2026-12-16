@@ -13,6 +13,8 @@ What a household member sees:
 2. The model asks for anything important that is missing, then makes it.
 3. Preview pictures of every page and the printable PDF appear in the chat.
 4. They ask for changes ("make the inside message shorter") or say "print it".
+5. Instead of AI artwork, they can attach their own picture and say "use this
+   image for the cover".
 
 ## Pieces
 
@@ -23,6 +25,7 @@ What a household member sees:
 | `deploy/compose.yml` (`paperhug`, profile `printables`) | Runs the service on the internal Compose network only. |
 | `deploy/paperhug/compose.printing.yml` | Optional, Linux only: prints through the host's CUPS. |
 | `deploy/openwebui/paperhug_tool.py` | The Open WebUI tool: make, update and print, and attach files to the chat. |
+| `deploy/openwebui/paperhug_image_filter.py` | Saves images attached in the chat for the tool and replaces them with a text note. |
 | `scripts/install-printables-openwebui.py` | Installs the tool and the Cards & Printables model. |
 
 The service has no published port and no login of its own. Only containers on
@@ -39,6 +42,25 @@ Coupons and certificates never call OpenAI.
 Without a key, cards use paperhug's offline placeholder cover. Set
 `PAPERHUG_IMAGE_MODEL` if the default `gpt-image-2` is not available to your
 OpenAI account.
+
+## Your own cover image
+
+Text-only models reject messages that contain images. The image filter, which
+the installer turns on for the Cards & Printables model, saves each attached
+image under `/app/backend/data/cache/paperhug-images` and replaces it with a
+note such as `[Attached image, id img-...]`. The model passes that id to the
+tool, which crops the image to the cover's tall portrait shape (about 2:3),
+converts it to JPEG and puts it on the card. Own covers never call OpenAI.
+
+- Portrait images work best; wide images lose their sides.
+- If the image already has its own text, the model removes the cover title.
+- To swap the cover of a card already made, attach a new image and ask.
+- The model cannot see the picture; it only knows an image was attached.
+- Saved images are not cleaned up automatically.
+
+The filter only runs for models it is enabled on. To let another text-only
+model use attached images with the tool, enable the Paperhug image hand-off
+filter on that model too.
 
 ## Install
 
@@ -76,11 +98,14 @@ with a key, an outside service.
 
    ```bash
    docker cp ../deploy/openwebui/paperhug_tool.py household-ai-web:/tmp/
+   docker cp ../deploy/openwebui/paperhug_image_filter.py household-ai-web:/tmp/
    docker cp ../scripts/install-printables-openwebui.py household-ai-web:/tmp/
    docker exec -w /app/backend -e PYTHONPATH=/app/backend household-ai-web \
      python3 /tmp/install-printables-openwebui.py \
-     --tool /tmp/paperhug_tool.py --base-model household-primary --group "Household"
-   docker exec household-ai-web rm /tmp/paperhug_tool.py /tmp/install-printables-openwebui.py
+     --tool /tmp/paperhug_tool.py --filter /tmp/paperhug_image_filter.py \
+     --base-model household-primary --group "Household"
+   docker exec household-ai-web rm /tmp/paperhug_tool.py /tmp/paperhug_image_filter.py \
+     /tmp/install-printables-openwebui.py
    ```
 
    Without `--group`, the tool and model are visible to admins only. The
@@ -126,5 +151,6 @@ docker compose --profile printables rm -sf paperhug
 docker volume rm household-ai-paperhug-jobs
 ```
 
-Then delete the Paperhug tool and the Cards & Printables model in the Open
-WebUI admin workspace.
+Then delete the Paperhug tool, the Paperhug image hand-off filter and the
+Cards & Printables model in the Open WebUI admin workspace, and remove
+`/app/backend/data/cache/paperhug-images` from the Open WebUI data volume.
