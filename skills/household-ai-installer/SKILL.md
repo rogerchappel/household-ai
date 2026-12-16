@@ -179,3 +179,16 @@ per-slot context. Read `docs/context-management.md` completely, then:
    container log has no `household_context_compactor failed` lines.
 6. Tell the owner that the first compaction of a long chat takes minutes on
    slow hardware and that summaries are lossy.
+
+## Offer the printables add-on
+
+Only when the owner wants it. Read `docs/printables.md` completely, then:
+
+1. Explain what it adds (a container, a tool and a model) and that card covers
+   go to OpenAI only when a key is set. Get approval before installing.
+2. Build and start the `paperhug` service with the `printables` profile. Add
+   the printing override only on Linux hosts that already print through CUPS.
+3. Install the tool and model with `scripts/install-printables-openwebui.py`,
+   using the promoted alias and the group the owner chooses.
+4. Verify with a made-up recipient, and test printing with a held and
+   cancelled job, never by printing a household request.
