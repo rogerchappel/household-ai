@@ -1,6 +1,6 @@
 FROM node:22-slim
 ARG PAPERHUG_REPO=https://github.com/rogerchappel/paperhug.git
-ARG PAPERHUG_REF=6cf03d4a6d0af0d7dcfbd18178fba06efada9261
+ARG PAPERHUG_REF=3295f11a2f5be863a0a18022f46e78d4fdf939f6
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates git poppler-utils cups-client \
   && git clone --filter=blob:none "$PAPERHUG_REPO" /app \
