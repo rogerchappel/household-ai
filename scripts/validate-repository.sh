@@ -25,6 +25,10 @@ required_files=(
   benchmarks/benchmark-mlx.sh
   deploy/compose.yml
   deploy/openwebui/household_context_compactor.py
+  deploy/openwebui/paperhug_tool.py
+  deploy/paperhug/Dockerfile
+  deploy/paperhug/server.mjs
+  deploy/paperhug/compose.printing.yml
   deploy/model-service/household-model.service
   deploy/model-service/inference.env.example
   deploy/model-service/opencode.provider.jsonc
@@ -47,6 +51,7 @@ required_files=(
   scripts/validate-model-promotion.sh
   scripts/validate-prompts.sh
   scripts/validate-context-compactor.py
+  scripts/install-printables-openwebui.py
   skills/household-ai-installer/SKILL.md
 )
 for path in "${required_files[@]}"; do
@@ -64,7 +69,14 @@ python3 -m py_compile \
   evaluations/run_eval.py \
   evaluations/validate_eval.py \
   hardware/inventory.py \
-  deploy/openwebui/household_context_compactor.py
+  deploy/openwebui/household_context_compactor.py \
+  deploy/openwebui/paperhug_tool.py \
+  scripts/install-printables-openwebui.py
+if command -v node >/dev/null 2>&1; then
+  node --check deploy/paperhug/server.mjs
+else
+  echo "warning: node unavailable; skipped printables service syntax check" >&2
+fi
 python3 evaluations/validate_eval.py evals/independent-judgment.jsonl
 python3 evaluations/validate_eval.py evals/coding.jsonl
 bash scripts/validate-deployment.sh

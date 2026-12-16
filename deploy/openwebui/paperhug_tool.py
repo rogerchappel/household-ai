@@ -1,0 +1,218 @@
+"""
+title: Paperhug printables
+description: Make printable greeting cards, gift coupons and certificates with paperhug, and show previews in the chat.
+version: 0.1.0
+"""
+
+import base64
+import io
+import json
+
+import aiohttp
+from fastapi import UploadFile
+from pydantic import BaseModel, Field
+
+
+class Tools:
+    class Valves(BaseModel):
+        service_url: str = Field("http://household-ai-paperhug:8790", description="paperhug service URL")
+        timeout_seconds: int = Field(300, description="How long to wait for a printable")
+
+    def __init__(self):
+        self.valves = self.Valves()
+
+    async def _status(self, emitter, text, done=False):
+        if emitter:
+            await emitter({"type": "status", "data": {"description": text, "done": done}})
+
+    async def _run(self, path, body, label, __user__, __request__, __event_emitter__, __chat_id__, __message_id__):
+        await self._status(__event_emitter__, f"Making {label}…")
+        try:
+            timeout = aiohttp.ClientTimeout(total=self.valves.timeout_seconds)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(self.valves.service_url + path, json=body) as resp:
+                    data = await resp.json()
+        except Exception as error:
+            await self._status(__event_emitter__, f"paperhug failed: {error}", True)
+            return json.dumps({"ok": False, "error": str(error)})
+        if not data.get("ok"):
+            await self._status(__event_emitter__, "paperhug could not make it", True)
+            return json.dumps({"ok": False, "error": data.get("error")})
+
+        from open_webui.models.chats import Chats
+        from open_webui.models.users import UserModel
+        from open_webui.routers.files import upload_file_handler
+        from open_webui.utils.chat_id import is_saved_chat_id
+
+        user = UserModel(**__user__)
+        attached = []
+        for item in data["files"]:
+            upload = UploadFile(
+                file=io.BytesIO(base64.b64decode(item["data"])),
+                filename=item["name"],
+                headers={"content-type": item["mime"]},
+            )
+            file_item = await upload_file_handler(
+                __request__, file=upload, metadata={"chat_id": __chat_id__, "message_id": __message_id__},
+                process=False, user=user,
+            )
+            url = __request__.app.url_path_for("get_file_content_by_id", id=file_item.id)
+            is_image = item["mime"].startswith("image/")
+            attached.append({
+                "type": "image" if is_image else "file",
+                "id": file_item.id,
+                "url": url,
+                "name": item["name"],
+                "content_type": item["mime"],
+                "size": len(item["data"]) * 3 // 4,
+            })
+
+        if is_saved_chat_id(__chat_id__) and __message_id__:
+            saved = await Chats.add_message_files_by_id_and_message_id(__chat_id__, __message_id__, attached)
+            if saved is not None:
+                attached = saved
+        if __event_emitter__:
+            await __event_emitter__({"type": "chat:message:files", "data": {"files": attached}})
+        await self._status(__event_emitter__, f"{label.capitalize()} ready", True)
+        return json.dumps({
+            "ok": True,
+            "job": data["job"],
+            "pages_shown": data["pages"],
+            "message": (
+                f"The {label} preview images and printable PDF are already attached to this chat message; do not "
+                "repeat links or images. Briefly describe what was made, then ask whether to print it or what to change. "
+                f"Keep the job id {data['job']} for changes."
+            ),
+        })
+
+    async def make_greeting_card(
+        self,
+        recipient: str,
+        occasion: str = "birthday",
+        sender: str = "",
+        style: str = "",
+        tone: str = "",
+        idea: str = "",
+        inside_text: str = "",
+        cover_title: str = "",
+        inside_style: str = "",
+        __user__: dict = None,
+        __request__=None,
+        __event_emitter__=None,
+        __chat_id__: str = None,
+        __message_id__: str = None,
+    ) -> str:
+        """
+        Make a printable A4 fold-in-half greeting card with AI cover artwork. Takes about a minute.
+        Ask the user for anything important that is missing (who it is for, who it is from, the look) before calling.
+        :param recipient: Who the card is for, as it should appear, e.g. "Dad".
+        :param occasion: One of birthday, mothers-day, fathers-day, anniversary, thank-you, congratulations, new-baby, custom.
+        :param sender: Who the card is from, e.g. "Love, Sam and the kids".
+        :param style: Art direction for the cover, e.g. "warm watercolour Australian native flowers".
+        :param tone: Tone brief, e.g. "funny but sweet".
+        :param idea: Optional story or concept for the cover artwork and inside message.
+        :param inside_text: Exact message to print inside. Leave empty to use a default message.
+        :param cover_title: Text on the cover, or "none" for artwork only.
+        :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
+        """
+        body = {k: v for k, v in dict(recipient=recipient, occasion=occasion, sender=sender, style=style, tone=tone,
+                idea=idea, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
+        return await self._run("/card", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
+
+    async def update_greeting_card(
+        self,
+        job: str,
+        inside_text: str = "",
+        cover_title: str = "",
+        inside_style: str = "",
+        __user__: dict = None,
+        __request__=None,
+        __event_emitter__=None,
+        __chat_id__: str = None,
+        __message_id__: str = None,
+    ) -> str:
+        """
+        Change the text of a card already made, keeping its cover artwork. Fast and free.
+        To change the artwork itself, call make_greeting_card again with a new style or idea instead.
+        :param job: The job id returned when the card was made.
+        :param inside_text: New full inside message.
+        :param cover_title: New cover title, or "none" to remove it.
+        :param inside_style: Inside font: classic-serif, modern-sans, typewriter or script.
+        """
+        body = {k: v for k, v in dict(job=job, inside_text=inside_text, cover_title=cover_title, inside_style=inside_style).items() if v}
+        return await self._run("/card/update", body, "greeting card", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
+
+    async def print_printable(
+        self,
+        job: str,
+        printer: str = "",
+        copies: int = 1,
+        __event_emitter__=None,
+    ) -> str:
+        """
+        Send a card, coupon sheet or certificates already made to the home printer. Only call this when the user has clearly asked to print.
+        Cards print double-sided A4 landscape (fold in half afterwards); coupons and certificates print one-sided at 100% scale.
+        :param job: The job id returned when it was made.
+        :param printer: Leave empty for the default printer, or part of a printer name if the user names one, e.g. "brother".
+        :param copies: Number of copies, 1 to 10.
+        """
+        await self._status(__event_emitter__, "Sending to the printer…")
+        try:
+            timeout = aiohttp.ClientTimeout(total=90)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(self.valves.service_url + "/print", json={"job": job, "printer": printer, "copies": copies}) as resp:
+                    data = await resp.json()
+        except Exception as error:
+            data = {"ok": False, "error": str(error)}
+        if not data.get("ok"):
+            await self._status(__event_emitter__, "Printing failed", True)
+            return json.dumps({"ok": False, "error": data.get("error")})
+        await self._status(__event_emitter__, f"Sent to {data['printer']}", True)
+        tip = ("Tell the user it is printing double-sided; fold it in half along the centre line."
+               if data["kind"] == "card" else "Tell the user it is printing; cut along the dashed lines if they are coupons.")
+        return json.dumps({"ok": True, "printer": data["printer"], "copies": data["copies"], "message": tip})
+
+    async def make_coupons(
+        self,
+        coupons: list[dict],
+        title: str = "",
+        subtitle: str = "",
+        theme: str = "classic",
+        layout: str = "2x4",
+        __user__: dict = None,
+        __request__=None,
+        __event_emitter__=None,
+        __chat_id__: str = None,
+        __message_id__: str = None,
+    ) -> str:
+        """
+        Make an A4 sheet of cut-out gift coupons (date nights, breakfast in bed, a day off). To change it, call again with the full updated list.
+        :param coupons: List of coupons. Each is an object with "for" (short tag like "For Her", "For Him", "For Us"), "title", "description" (one sentence), and optional "when" and "where" (empty string to write by hand).
+        :param title: Sheet title, e.g. "Date Night Coupons".
+        :param subtitle: Sheet subtitle.
+        :param theme: classic (navy and gold), cinema (cream ticket with red), or ballet (blush and rose gold).
+        :param layout: 2x4 (8 per page), 3x4 (12 smaller), or 1x4 (long tickets with a tear-off stub).
+        """
+        sheet = {k: v for k, v in dict(title=title, subtitle=subtitle, theme=theme, layout=layout).items() if v}
+        sheet["coupons"] = coupons
+        return await self._run("/coupons", {"sheet": sheet}, "coupons", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)
+
+    async def make_certificates(
+        self,
+        certificates: list[dict],
+        theme: str = "classic",
+        orientation: str = "landscape",
+        __user__: dict = None,
+        __request__=None,
+        __event_emitter__=None,
+        __chat_id__: str = None,
+        __message_id__: str = None,
+    ) -> str:
+        """
+        Make printable A4 certificates, one per page. To change them, call again with the full updated list.
+        :param certificates: List of certificates. Each is an object with "name", "achievement" (e.g. "For riding without training wheels"), and optional "title" (e.g. "Certificate of Bravery"), "date", "signedBy", "badge" (star, rosette or heart) and "seal" (up to 14 characters, e.g. "Super star").
+        :param theme: classic, gold (formal award), ballet, or kids (bright, for young children).
+        :param orientation: landscape or portrait.
+        """
+        sheet = {"theme": theme, "orientation": orientation, "certificates": certificates}
+        return await self._run("/certificates", {"sheet": sheet}, "certificates", __user__, __request__, __event_emitter__, __chat_id__, __message_id__)

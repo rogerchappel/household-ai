@@ -110,7 +110,28 @@ services:
         max-size: 5m
         max-file: "3"
 
+  # Optional printables add-on (docs/printables.md): start with --profile printables.
+  paperhug:
+    profiles: ["printables"]
+    build: ./paperhug
+    image: household-ai-paperhug:local
+    container_name: household-ai-paperhug
+    restart: unless-stopped
+    environment:
+      OPENAI_API_KEY: ${PAPERHUG_OPENAI_API_KEY:-}
+      PAPERHUG_IMAGE_MODEL: ${PAPERHUG_IMAGE_MODEL:-gpt-image-2}
+    volumes:
+      - paperhug-jobs:/jobs
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "2"
+
 volumes:
+  paperhug-jobs:
+    name: household-ai-paperhug-jobs
   search-vpn-data:
     name: household-ai-search-vpn-data
   search-cache:
