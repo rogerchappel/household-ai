@@ -1,0 +1,130 @@
+# Printables add-on
+
+An optional add-on that lets anyone in the household make printable greeting
+cards, gift coupons and certificates by chatting in Open WebUI. It uses
+[paperhug](https://github.com/rogerchappel/paperhug), an open-source
+print-at-home card kit.
+
+What a household member sees:
+
+1. They pick the **Cards & Printables** model and describe what they want, for
+   example "a birthday card for Dad from me and the kids, watercolour beach,
+   funny".
+2. The model asks for anything important that is missing, then makes it.
+3. Preview pictures of every page and the printable PDF appear in the chat.
+4. They ask for changes ("make the inside message shorter") or say "print it".
+
+## Pieces
+
+| File | Role |
+| --- | --- |
+| `deploy/paperhug/Dockerfile` | Builds a pinned paperhug release with PDF preview and print tools. |
+| `deploy/paperhug/server.mjs` | A small JSON service that runs paperhug and returns PNG previews and the PDF. |
+| `deploy/compose.yml` (`paperhug`, profile `printables`) | Runs the service on the internal Compose network only. |
+| `deploy/paperhug/compose.printing.yml` | Optional, Linux only: prints through the host's CUPS. |
+| `deploy/openwebui/paperhug_tool.py` | The Open WebUI tool: make, update and print, and attach files to the chat. |
+| `scripts/install-printables-openwebui.py` | Installs the tool and the Cards & Printables model. |
+
+The service has no published port and no login of its own. Only containers on
+the Compose network, such as Open WebUI, can reach it. Do not publish its port.
+
+## Cover artwork and cost
+
+Card covers are generated with OpenAI Images when `PAPERHUG_OPENAI_API_KEY` is
+set. This sends the card's art prompt (names, occasion and style) to OpenAI;
+tell the household before enabling it. Each new cover costs a few cents.
+Wording, title and font changes reuse the existing cover and are free.
+Coupons and certificates never call OpenAI.
+
+Without a key, cards use paperhug's offline placeholder cover. Set
+`PAPERHUG_IMAGE_MODEL` if the default `gpt-image-2` is not available to your
+OpenAI account.
+
+## Install
+
+Get the owner's approval first: this adds a container, a tool, a model, and,
+with a key, an outside service.
+
+1. Add to `deploy/.env` (leave the key empty for offline covers):
+
+   ```bash
+   PAPERHUG_OPENAI_API_KEY=
+   PAPERHUG_IMAGE_MODEL=gpt-image-2
+   PAPERHUG_PRINTER=
+   ```
+
+2. Build and start the service:
+
+   ```bash
+   cd deploy
+   docker compose --profile printables up -d --build paperhug
+   ```
+
+   To print on a Linux host with CUPS printers already set up, add the
+   printing override to every Compose command:
+
+   ```bash
+   docker compose -f compose.yml -f paperhug/compose.printing.yml \
+     --profile printables up -d --build paperhug
+   ```
+
+   `PAPERHUG_PRINTER` is a CUPS queue name or part of one. Leave it empty for
+   the host's default printer. List queues with `lpstat -e`.
+
+3. Install the tool and model. Use the promoted model alias and the group that
+   should have access (see [assistants and access](assistants-and-access.md)):
+
+   ```bash
+   docker cp ../deploy/openwebui/paperhug_tool.py household-ai-web:/tmp/
+   docker cp ../scripts/install-printables-openwebui.py household-ai-web:/tmp/
+   docker exec -w /app/backend -e PYTHONPATH=/app/backend household-ai-web \
+     python3 /tmp/install-printables-openwebui.py \
+     --tool /tmp/paperhug_tool.py --base-model household-primary --group "Household"
+   docker exec household-ai-web rm /tmp/paperhug_tool.py /tmp/install-printables-openwebui.py
+   ```
+
+   Without `--group`, the tool and model are visible to admins only. The
+   model needs native function calling, which the installer sets.
+
+## Verify
+
+Use made-up names, never a real household request:
+
+```bash
+docker exec household-ai-web python3 -c "import urllib.request; print(urllib.request.urlopen('http://household-ai-paperhug:8790/health').read())"
+```
+
+Expect `{"ok":true,"openai":true}` (or `false` without a key). Then, in a test
+chat with Cards & Printables, ask for a birthday card for "Test Person" and
+check that two page previews and `card.pdf` appear. To check printing without
+wasting paper, hold and cancel a job from the service container:
+
+```bash
+docker exec household-ai-paperhug lp -H hold -t printables-test /app/LICENSE
+lpstat -o
+cancel <job-id>
+```
+
+## Operating notes
+
+- The model prints only when someone asks. Cards print A4 landscape,
+  double-sided, flipped on the short edge, then folded. Coupons and
+  certificates print one-sided at 100% scale.
+- Finished jobs stay in the `household-ai-paperhug-jobs` volume, and previews
+  in Open WebUI's file storage. Neither is cleaned up automatically.
+- Logs: `docker logs household-ai-paperhug`. Tool errors also appear as a
+  status line in the chat.
+- Local models sometimes HTML-escape tool arguments (`&amp;`); the service
+  turns them back into plain characters.
+- paperhug's built-in fonts for coupons and certificates cover plain Latin
+  characters only.
+
+## Remove
+
+```bash
+docker compose --profile printables rm -sf paperhug
+docker volume rm household-ai-paperhug-jobs
+```
+
+Then delete the Paperhug tool and the Cards & Printables model in the Open
+WebUI admin workspace.

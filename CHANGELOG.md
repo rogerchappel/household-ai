@@ -24,5 +24,8 @@ semantic versioning once versioned releases begin.
   Qwen4-35B-A3B reference configuration.
 - An incremental Open WebUI context compactor filter with an offline
   self-check, documentation, and installer-skill steps.
+- An optional printables add-on: a paperhug service, an Open WebUI tool that
+  attaches card, coupon and certificate previews to the chat and can print
+  them, and a Cards & Printables model installer.
 
 No versioned release has been published yet.

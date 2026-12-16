@@ -23,6 +23,8 @@ Start with the documents that match the stage of your setup:
    and private assistants with explicit resource grants.
 11. [Context management](context-management.md) — size context, configure
    compaction, and diagnose incomplete tool turns.
+12. [Printables add-on](printables.md) — optional: make and print cards,
+   coupons and certificates from a chat.
 
 Supporting project documents:
 
