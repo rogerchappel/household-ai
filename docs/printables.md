@@ -14,7 +14,7 @@ What a household member sees:
 3. Preview pictures of every page and the printable PDF appear in the chat.
 4. They ask for changes ("make the inside message shorter") or say "print it".
 5. Instead of AI artwork, they can attach their own picture and say "use this
-   image for the cover".
+   image for the cover", and attach another for inside the card.
 
 ## Pieces
 
@@ -43,7 +43,7 @@ Without a key, cards use paperhug's offline placeholder cover. Set
 `PAPERHUG_IMAGE_MODEL` if the default `gpt-image-2` is not available to your
 OpenAI account.
 
-## Your own cover image
+## Your own pictures
 
 Text-only models reject messages that contain images. The image filter, which
 the installer turns on for the Cards & Printables model, saves each attached
@@ -55,6 +55,11 @@ converts it to JPEG and puts it on the card. Own covers never call OpenAI.
 - Portrait images work best; wide images lose their sides.
 - If the image already has its own text, the model removes the cover title.
 - To swap the cover of a card already made, attach a new image and ask.
+- An inside picture goes on the inside-left panel, opposite the message. It
+  keeps its shape and is scaled to fit, so wide and tall images both work.
+  "Remove the inside picture" takes it out again.
+- With several images in one chat, the model goes by the order they were
+  attached and asks if it is unclear which goes where.
 - The model cannot see the picture; it only knows an image was attached.
 - Saved images are not cleaned up automatically.
 
