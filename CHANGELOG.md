@@ -30,4 +30,10 @@ semantic versioning once versioned releases begin.
   card's cover, inside or back picture, and a
   Cards & Printables model installer.
 
+### Fixed
+
+- Printing from the printables add-on keeps working after the host's CUPS
+  restarts: the Linux printing override mounts `/run/cups` instead of the
+  socket file.
+
 No versioned release has been published yet.
