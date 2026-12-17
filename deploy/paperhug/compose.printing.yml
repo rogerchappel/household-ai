@@ -6,4 +6,6 @@ services:
       CUPS_SERVER: /run/cups/cups.sock
       PAPERHUG_PRINTER: ${PAPERHUG_PRINTER:-}
     volumes:
-      - /run/cups/cups.sock:/run/cups/cups.sock
+      # The folder, not the socket file: CUPS recreates the socket when it restarts,
+      # and a file mount would keep pointing at the old one.
+      - /run/cups:/run/cups
