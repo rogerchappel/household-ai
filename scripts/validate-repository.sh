@@ -30,6 +30,7 @@ required_files=(
   deploy/paperhug/Dockerfile
   deploy/paperhug/server.mjs
   deploy/paperhug/compose.printing.yml
+  scripts/validate-paperhug-printing.py
   deploy/model-service/household-model.service
   deploy/model-service/inference.env.example
   deploy/model-service/opencode.provider.jsonc
@@ -88,6 +89,7 @@ bash scripts/validate-model-promotion.sh
 bash scripts/validate-prompts.sh
 python3 scripts/validate-context-compactor.py
 python3 scripts/validate-paperhug-image-filter.py
+python3 scripts/validate-paperhug-printing.py
 
 python3 - <<'PY'
 from pathlib import Path

@@ -42,3 +42,4 @@ jobs:
           bash scripts/validate-deployment.sh
           bash scripts/validate-model-promotion.sh
           bash scripts/validate-prompts.sh
+          python3 scripts/validate-paperhug-printing.py
