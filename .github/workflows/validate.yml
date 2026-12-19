@@ -36,6 +36,7 @@ jobs:
       - name: Validate repository and safe checks
         run: |
           bash scripts/validate-repository.sh
+          python3 -m unittest discover -s tests -v
           python3 evaluations/validate_eval.py evals/independent-judgment.jsonl
           python3 evaluations/validate_eval.py evals/coding.jsonl
           bash scripts/validate-backup-restore.sh
