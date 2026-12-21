@@ -25,6 +25,8 @@ Start with the documents that match the stage of your setup:
    compaction, and diagnose incomplete tool turns.
 12. [Printables add-on](printables.md) — optional: make and print cards,
    coupons and certificates from a chat.
+13. [Notes in the chat](notes.md) — optional: show saved notes formatted and
+   copyable in the chat.
 
 Supporting project documents:
 
