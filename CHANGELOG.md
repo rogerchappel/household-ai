@@ -29,6 +29,8 @@ semantic versioning once versioned releases begin.
   them, an image filter that lets attached or generated chat images become a
   card's cover, inside or back picture, and a
   Cards & Printables model installer.
+- An optional notes tool that shows notes saved from a chat formatted and
+  copyable in the chat, as well as in Notes.
 
 ### Fixed
 
