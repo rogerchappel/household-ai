@@ -27,6 +27,9 @@ required_files=(
   deploy/openwebui/household_context_compactor.py
   deploy/openwebui/paperhug_tool.py
   deploy/openwebui/paperhug_image_filter.py
+  deploy/openwebui/household_notes_tool.py
+  scripts/install-notes-openwebui.py
+  docs/notes.md
   deploy/paperhug/Dockerfile
   deploy/paperhug/server.mjs
   deploy/paperhug/compose.printing.yml
@@ -75,7 +78,9 @@ PYTHONPYCACHEPREFIX=$(mktemp -d) python3 -m py_compile \
   deploy/openwebui/household_context_compactor.py \
   deploy/openwebui/paperhug_tool.py \
   deploy/openwebui/paperhug_image_filter.py \
-  scripts/install-printables-openwebui.py
+  scripts/install-printables-openwebui.py \
+  deploy/openwebui/household_notes_tool.py \
+  scripts/install-notes-openwebui.py
 if command -v node >/dev/null 2>&1; then
   node --check deploy/paperhug/server.mjs
 else
