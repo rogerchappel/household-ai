@@ -37,6 +37,7 @@ jobs:
         run: |
           bash scripts/validate-repository.sh
           python3 -m unittest discover -s tests -v
+          bash -n benchmarks/benchmark-llama.sh benchmarks/benchmark-mlx.sh
           python3 evaluations/validate_eval.py evals/independent-judgment.jsonl
           python3 evaluations/validate_eval.py evals/coding.jsonl
           bash scripts/validate-backup-restore.sh
